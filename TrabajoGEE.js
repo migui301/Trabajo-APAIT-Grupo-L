@@ -1083,7 +1083,7 @@ print('28. Exactitud global:', matriz.accuracy());
 print('28. Kappa:', matriz.kappa());
 print('28. Exactitud del productor por clase (1 − omisión):', matriz.producersAccuracy());
 print('28. Exactitud del usuario por clase (1 − comisión):', matriz.consumersAccuracy());
-// ===== 29. PRODUCTO DE REFERENCIA: EFFIS (área quemada, 500 m) ========
+// ===== 29. PRODUCTO DE REFERENCIA: EFFIS (área quemada) ========
 var perimetroEFFIS = ee.FeatureCollection('projects/inbound-centaur-510015-g3/assets/zona_quemada');
 print('Perímetro EFFIS:', perimetroEFFIS);
 Map.addLayer(perimetroEFFIS, {color: '00FFFF'}, '29a. Perímetro EFFIS');
