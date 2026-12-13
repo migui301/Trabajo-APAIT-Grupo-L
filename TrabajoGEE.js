@@ -645,7 +645,7 @@ var aoi = ee.Geometry.Rectangle([-0.8557, 42.5773, -0.5399, 42.3529]);
 var PRE    = ['2026-07-15','2026-07-30'];
 var POST   = ['2026-09-10','2026-09-15'];
 var ESCALA = 20;
-var UMBRAL_BIBLIO = 0.10;                    // dNBR > 0.10 = quemado (USGS)
+var UMBRAL_BIBLIO = 0.37;                    // dNBR > 0.10 = quemado (USGS)
 var MIN_PIXELES = 25;                        // 25 píxeles de 20 m = 1 ha
 
 
@@ -878,67 +878,50 @@ var moda = bruta.focalMode({radius: 1, kernelType: 'square', units: 'pixels'});
 Map.addLayer(moda.selfMask(), {palette: ['ff8c00']}, '14. Moda 3x3');
 print('14. ha tras moda:', ha(moda));
 
-// ===== 15. EROSIÓN, DILATACIÓN, APERTURA Y CIERRE ==============================
-var erosion    = bruta.focalMin({radius: 1, kernelType: 'square', units: 'pixels'});
-var dilatacion = bruta.focalMax({radius: 1, kernelType: 'square', units: 'pixels'});
-var apertura   = erosion.focalMax({radius: 1, kernelType: 'square', units: 'pixels'});    // quita salientes
-var cierre     = dilatacion.focalMin({radius: 1, kernelType: 'square', units: 'pixels'}); // rellena huecos
-Map.addLayer(erosion.selfMask(),    {palette: ['800080']}, '15a. Erosión', false);
-Map.addLayer(dilatacion.selfMask(), {palette: ['ff69b4']}, '15b. Dilatación', false);
-Map.addLayer(apertura.selfMask(),   {palette: ['ff00ff']}, '15c. Apertura', false);
-Map.addLayer(cierre.selfMask(),     {palette: ['00ced1']}, '15d. Cierre', false);
-print('15. ha erosión / dilatación / apertura / cierre:',
-  ha(erosion), ha(dilatacion), ha(apertura), ha(cierre));
-
-// ===== 16. ELIMINAR GRUPOS PEQUEÑOS ==========================================
+// ===== 15. ELIMINAR GRUPOS PEQUEÑOS ==========================================
 var tam = moda.selfMask().connectedPixelCount({maxSize: 100, eightConnected: true});
 Map.addLayer(tam, {min: 1, max: 100, palette: ['ff0000', 'ffff00', '00ff00']},
-  '16a. Píxeles por grupo (rojo = grupos pequeños)', false);
+  '15a. Píxeles por grupo (rojo = grupos pequeños)', false);
 var limpia = moda.updateMask(tam.gte(MIN_PIXELES)).unmask(0).clip(aoi);
-Map.addLayer(limpia.selfMask(), {palette: ['ff0000']}, '16b. Sin grupos < 1 ha');
-print('16. ha sin grupos pequeños:', ha(limpia));
+Map.addLayer(limpia.selfMask(), {palette: ['ff0000']}, '15b. Sin grupos < 1 ha');
+print('15. ha sin grupos pequeños:', ha(limpia));
 
-// ===== 17. MÁSCARAS AUXILIARES ===============================================
-// 5a. Agua permanente (JRC): agua más del 80 % del tiempo
-var aguaPerm = ee.Image('JRC/GSW1_4/GlobalSurfaceWater').select('occurrence')
-  .gt(80).unmask(0).clip(aoi);
-Map.addLayer(aguaPerm.selfMask(), {palette: ['0000ff']}, '17a. Agua permanente (JRC)', false);
-
-// 5b. Cobertura del suelo ESA WorldCover 2021 (10 m)
+// ===== 16. MÁSCARAS AUXILIARES ===============================================
+// 16a. Cobertura del suelo ESA WorldCover 2021 (10 m)
 var wc = ee.ImageCollection('ESA/WorldCover/v200').first().select('Map').clip(aoi);
-Map.addLayer(wc, {}, '17b. WorldCover (paleta oficial)', false);
+Map.addLayer(wc, {}, '16a. WorldCover (paleta oficial)', false);
 // Clases que pueden arder: árboles (10), matorral (20), pastizal (30), cultivos (40)
 var combustible = wc.eq(10).or(wc.eq(20)).or(wc.eq(30)).or(wc.eq(40));
-Map.addLayer(combustible.selfMask(), {palette: ['228b22']}, '17c. Coberturas que pueden arder', false);
+Map.addLayer(combustible.selfMask(), {palette: ['228b22']}, '16b. Coberturas que pueden arder', false);
 // Lo que se descarta: urbano (50), suelo desnudo (60), agua (80)...
 Map.addLayer(limpia.and(combustible.not()).selfMask(), {palette: ['000000']},
-  '17d. Quemado en coberturas descartadas', false);
+  '16c. Quemado en coberturas descartadas', false);
 
-// 5c. Relieve: sombreado y pendiente (útil en montaña y en SAR)
+// 16d. Relieve: sombreado y pendiente (útil en montaña y en SAR)
 var mde = ee.Image('USGS/SRTMGL1_003');
-Map.addLayer(ee.Terrain.hillshade(mde).clip(aoi), {min: 0, max: 255}, '17e. Sombreado del relieve', false);
+Map.addLayer(ee.Terrain.hillshade(mde).clip(aoi), {min: 0, max: 255}, '16d. Sombreado del relieve', false);
 Map.addLayer(ee.Terrain.slope(mde).clip(aoi), {min: 0, max: 40, palette: ['ffffff', 'ffa500', 'ff0000']},
-  '17f. Pendiente (grados)', false);
+  '16e. Pendiente (grados)', false);
 
-// ===== 18. RESULTADO FINAL ===================================================
-var final = limpia.and(aguaPerm.not()).and(combustible);
-Map.addLayer(final.selfMask(), {palette: ['a50026']}, '18a. Afectado final');
-print('18. ha finales:', ha(final));
+// ===== 17. RESULTADO FINAL ===================================================
+var final = limpia.and(combustible);
+Map.addLayer(final.selfMask(), {palette: ['a50026']}, '17a. Afectado final');
+print('17. ha finales:', ha(final));
 
 // Resumen: cuánto quita cada paso
 var pasos = ee.FeatureCollection([
   ee.Feature(null, {paso: '13. Bruta',            ha: ha(bruta)}),
   ee.Feature(null, {paso: '14. Moda 3x3',         ha: ha(moda)}),
-  ee.Feature(null, {paso: '16. Sin grupos < 1 ha', ha: ha(limpia)}),
-  ee.Feature(null, {paso: '17. Con máscaras',     ha: ha(final)})
+  ee.Feature(null, {paso: '15. Sin grupos < 1 ha', ha: ha(limpia)}),
+  ee.Feature(null, {paso: '16. Con máscaras',     ha: ha(final)})
 ]);
 print(ui.Chart.feature.byFeature({features: pasos, xProperty: 'paso', yProperties: ['ha']})
   .setChartType('ColumnChart')
-  .setOptions({title: '18. Superficie tras cada paso de limpieza (ha)', legend: {position: 'none'},
+  .setOptions({title: '17. Superficie tras cada paso de limpieza (ha)', legend: {position: 'none'},
                colors: ['a50026']}));
 
 // ============ Máscara final 0/1 (1 = afectado) y clases de severidad USGS ====================
-var afectado = limpia.and(aguaPerm.not()).and(combustible).rename('afectado').clip(aoi);
+var afectado = limpia.and(combustible).rename('afectado').clip(aoi);
 var severidad = ee.Image(0)
   .where(dNBR.gte(0.10), 1).where(dNBR.gte(0.27), 2)
   .where(dNBR.gte(0.44), 3).where(dNBR.gte(0.66), 4)
@@ -946,31 +929,31 @@ var severidad = ee.Image(0)
 
 var PALETA_SEV  = ['ffffff', 'fee08b', 'fdae61', 'f46d43', 'a50026'];
 var NOMBRES_SEV = ['Sin afectar', 'Baja', 'Moderada-baja', 'Moderada-alta', 'Alta'];
-Map.addLayer(afectado.selfMask(), {palette: ['a50026']}, '18b. Afectado (resultado de la sesión 2)');
+Map.addLayer(afectado.selfMask(), {palette: ['a50026']}, '17b. Afectado (resultado de la sesión 2)');
 
-// ===== 19. QUÉ SE SUMA: EL ÁREA DE CADA PÍXEL ================================
-print('19. Área media de un píxel a ' + ESCALA + ' m (m²):', ee.Image.pixelArea().reduceRegion({
+// ===== 18. QUÉ SE SUMA: EL ÁREA DE CADA PÍXEL ================================
+print('18. Área media de un píxel a ' + ESCALA + ' m (m²):', ee.Image.pixelArea().reduceRegion({
   reducer: ee.Reducer.mean(), geometry: aoi, scale: ESCALA, maxPixels: 1e10
 }).get('area'));
 
 // Imagen de hectáreas por píxel: se multiplica por cualquier máscara 0/1
 var HA = ee.Image.pixelArea().divide(1e4).rename('ha');
 
-// ===== 20. SUPERFICIE TOTAL ==================================================
+// ===== 19. SUPERFICIE TOTAL ==================================================
 // tileScale: 4 reparte el cálculo en teselas más pequeñas (evita errores de memoria)
 var haTotal = afectado.multiply(HA).rename('ha').reduceRegion({
   reducer: ee.Reducer.sum(), geometry: aoi, scale: ESCALA, maxPixels: 1e10, tileScale: 4
 }).get('ha');
-print('20. Superficie afectada (ha):', haTotal);
+print('19. Superficie afectada (ha):', haTotal);
 
 // La escala importa: la misma máscara medida a otras escalas
 [20, 60, 200].forEach(function (s) {
-  print('20. Superficie a ' + s + ' m (ha):', afectado.multiply(HA).rename('ha').reduceRegion({
+  print('19. Superficie a ' + s + ' m (ha):', afectado.multiply(HA).rename('ha').reduceRegion({
     reducer: ee.Reducer.sum(), geometry: aoi, scale: s, maxPixels: 1e10, tileScale: 4
   }).get('ha'));
 });
 
-// ===== 21. FUNCIÓN DE SUPERFICIE POR CLASE (reductor agrupado) ================
+// ===== 20. FUNCIÓN DE SUPERFICIE POR CLASE (reductor agrupado) ================
 // Devuelve una FeatureCollection {clase, nombre, ha} lista para tabla y gráfico
 function areaPorClase(imgClases, banda, nombres) {
   var grupos = HA.addBands(imgClases.select(banda)).reduceRegion({
@@ -988,65 +971,65 @@ function areaPorClase(imgClases, banda, nombres) {
   }));
 }
 
-// ===== 22. POR CLASE DE SEVERIDAD ============================================
-Map.addLayer(severidad.selfMask(), {min: 0, max: 4, palette: PALETA_SEV}, '22. Severidad');
+// ===== 21. POR CLASE DE SEVERIDAD ============================================
+Map.addLayer(severidad.selfMask(), {min: 0, max: 4, palette: PALETA_SEV}, '21. Severidad');
 var nombresSev = {'1': 'Baja', '2': 'Moderada-baja', '3': 'Moderada-alta', '4': 'Alta'};
 var haSev = areaPorClase(severidad.selfMask(), 'severidad', nombresSev);
-print('22. Hectáreas por severidad:', haSev);
+print('21. Hectáreas por severidad:', haSev);
 print(ui.Chart.feature.byFeature({features: haSev, xProperty: 'nombre', yProperties: ['ha']})
   .setChartType('ColumnChart')
-  .setOptions({title: '22. Hectáreas por clase de severidad', legend: {position: 'none'},
+  .setOptions({title: '21. Hectáreas por clase de severidad', legend: {position: 'none'},
                colors: ['f46d43'], vAxis: {title: 'ha'}}));
 
-// ===== 23. POR COBERTURA DEL SUELO (antes del incendio) =======================
+// ===== 22. POR COBERTURA DEL SUELO (antes del incendio) =======================
 var nombresWC = {
   '10': 'Árboles', '20': 'Matorral', '30': 'Pastizal', '40': 'Cultivos', '50': 'Urbano',
   '60': 'Suelo desnudo', '70': 'Nieve', '80': 'Agua', '90': 'Humedal', '95': 'Manglar', '100': 'Musgo'
 };
 var wcAfectado = wc.updateMask(afectado);
-Map.addLayer(wcAfectado, {}, '23. Cobertura del área afectada (WorldCover)');
+Map.addLayer(wcAfectado, {}, '22. Cobertura del área afectada (WorldCover)');
 var haWC = areaPorClase(wcAfectado, 'Map', nombresWC);
-print('23. Hectáreas por cobertura:', haWC);
+print('22. Hectáreas por cobertura:', haWC);
 print(ui.Chart.feature.byFeature({features: haWC, xProperty: 'nombre', yProperties: ['ha']})
   .setChartType('PieChart')
-  .setOptions({title: '23. Superficie afectada por cobertura del suelo'}));
+  .setOptions({title: '22. Superficie afectada por cobertura del suelo'}));
 
-// ===== 24. POR UNIDAD ADMINISTRATIVA (FAO GAUL) ===============================
+// ===== 23. POR UNIDAD ADMINISTRATIVA (FAO GAUL) ===============================
 // En España, GAUL nivel 2 = provincias. Para municipios, subid como asset los
 // límites del IGN (Assets → New → Shape files) y usadlos en lugar de GAUL.
 var unidades = ee.FeatureCollection('FAO/GAUL/2015/level2').filterBounds(aoi);
 var porUnidad = afectado.multiply(HA).rename('ha').reduceRegions({
   collection: unidades, reducer: ee.Reducer.sum(), scale: ESCALA, tileScale: 4
 });
-print('24. Hectáreas por provincia:', porUnidad.select(['ADM2_NAME', 'sum']));
-Map.addLayer(ee.Image().paint(unidades, 0, 2), {palette: ['000000']}, '24. Límites provinciales', false);
+print('23. Hectáreas por provincia:', porUnidad.select(['ADM2_NAME', 'sum']));
+Map.addLayer(ee.Image().paint(unidades, 0, 2), {palette: ['000000']}, '23. Límites provinciales', false);
 
-// ===== 25. POR CELDAS DE UNA MALLA (distribución espacial) ===================
+// ===== 24. POR CELDAS DE UNA MALLA (distribución espacial) ===================
 // Malla de 2 km en ETRS89 / UTM 30N; cada celda guarda sus hectáreas afectadas
 var malla = aoi.coveringGrid(ee.Projection('EPSG:25830'), 2000);
 var porCelda = afectado.multiply(HA).rename('ha').reduceRegions({
   collection: malla, reducer: ee.Reducer.sum(), scale: ESCALA, tileScale: 4
 });
-print('25. Nº de celdas de 2 km:', malla.size());
+print('24. Nº de celdas de 2 km:', malla.size());
 // Coropletas: cada celda pintada con su valor (máximo posible: 400 ha)
 Map.addLayer(ee.Image().float().paint(porCelda, 'sum').clip(aoi),
   {min: 0, max: 400, palette: ['fff5f0', 'fcbba1', 'fb6a4a', 'cb181d', '67000d']},
-  '25a. Hectáreas afectadas por celda de 2 km');
-Map.addLayer(ee.Image().paint(malla, 0, 1), {palette: ['808080']}, '25b. Malla de 2 km', false);
+  '24a. Hectáreas afectadas por celda de 2 km');
+Map.addLayer(ee.Image().paint(malla, 0, 1), {palette: ['808080']}, '24b. Malla de 2 km', false);
 
 // Histograma: ¿cuántas celdas están poco, medio o muy afectadas?
 print(ui.Chart.feature.histogram({features: porCelda.filter(ee.Filter.gt('sum', 0)),
   property: 'sum', maxBuckets: 20})
-  .setOptions({title: '25. Celdas según hectáreas afectadas', hAxis: {title: 'ha por celda'},
+  .setOptions({title: '24. Celdas según hectáreas afectadas', hAxis: {title: 'ha por celda'},
                legend: {position: 'none'}}));
 
-// ===== 26. EXPORTAR LAS TABLAS ===============================================
+// ===== 25. EXPORTAR LAS TABLAS ===============================================
 Export.table.toDrive({collection: haSev, description: 'ha_por_severidad',
   folder: 'APAIT', fileFormat: 'CSV', selectors: ['nombre', 'ha']});
 Export.table.toDrive({collection: haWC, description: 'ha_por_cobertura',
   folder: 'APAIT', fileFormat: 'CSV', selectors: ['nombre', 'ha']});
 
-// ===== 27. PUNTOS DE VALIDACIÓN ==============================================
+// ===== 26. PUNTOS DE VALIDACIÓN ==============================================
 
 var pred = afectado.rename('pred');
 
@@ -1068,43 +1051,43 @@ var noAfectados = ee.FeatureCollection(
 // Unir ambas clases
 var validacion = afectados.merge(noAfectados);
 
-print('27a. Número de puntos por clase:',
+print('26a. Número de puntos por clase:',
       validacion.aggregate_histogram('clase'));
-print('27b. Total de puntos:', validacion.size());
+print('26b. Total de puntos:', validacion.size());
 
 // Visualizar los puntos convertidos
 Map.addLayer(
   afectados, {color: 'ff0000'},
-  '27a. Puntos de referencia: afectado'
+  '26a. Puntos de referencia: afectado'
 );
 
 Map.addLayer(
   noAfectados, {color: '00ff00'},
-  '27b. Puntos de referencia: no afectado'
+  '26b. Puntos de referencia: no afectado'
 );
       
-// ===== 28. VALOR PREDICHO EN CADA PUNTO ======================================
+// ===== 27. VALOR PREDICHO EN CADA PUNTO ======================================
 var muestras = pred.sampleRegions({
   collection: validacion, properties: ['clase'], scale: ESCALA, geometries: true, tileScale: 4
 });
-print('28. Muestras (clase = referencia, pred = mapa):', muestras.limit(10));
+print('27. Muestras (clase = referencia, pred = mapa):', muestras.limit(10));
 
 // Aciertos y errores en el mapa
 var iguales = ee.Filter.equals({leftField: 'clase', rightField: 'pred'});
-Map.addLayer(muestras.filter(iguales),       {color: 'ffffff'}, '28a. Aciertos (blanco)');
-Map.addLayer(muestras.filter(iguales.not()), {color: '000000'}, '28b. Errores (negro)');
+Map.addLayer(muestras.filter(iguales),       {color: 'ffffff'}, '27a. Aciertos (blanco)');
+Map.addLayer(muestras.filter(iguales.not()), {color: '000000'}, '27b. Errores (negro)');
 
-// ===== 29. MATRIZ DE CONFUSIÓN Y MÉTRICAS ====================================
+// ===== 28. MATRIZ DE CONFUSIÓN Y MÉTRICAS ====================================
 var matriz = muestras.errorMatrix('clase', 'pred');
-print('29. Matriz de confusión (filas = referencia, columnas = mapa; 0 = no afectado, 1 = afectado):', matriz);
-print('29. Exactitud global:', matriz.accuracy());
-print('29. Kappa:', matriz.kappa());
-print('29. Exactitud del productor por clase (1 − omisión):', matriz.producersAccuracy());
-print('29. Exactitud del usuario por clase (1 − comisión):', matriz.consumersAccuracy());
-// ===== 30. PRODUCTO DE REFERENCIA: EFFIS (área quemada, 500 m) ========
+print('28. Matriz de confusión (filas = referencia, columnas = mapa; 0 = no afectado, 1 = afectado):', matriz);
+print('28. Exactitud global:', matriz.accuracy());
+print('28. Kappa:', matriz.kappa());
+print('28. Exactitud del productor por clase (1 − omisión):', matriz.producersAccuracy());
+print('28. Exactitud del usuario por clase (1 − comisión):', matriz.consumersAccuracy());
+// ===== 29. PRODUCTO DE REFERENCIA: EFFIS (área quemada, 500 m) ========
 var perimetroEFFIS = ee.FeatureCollection('projects/inbound-centaur-510015-g3/assets/zona_quemada');
 print('Perímetro EFFIS:', perimetroEFFIS);
-Map.addLayer(perimetroEFFIS, {color: '00FFFF'}, '30a. Perímetro EFFIS');
+Map.addLayer(perimetroEFFIS, {color: '00FFFF'}, '29a. Perímetro EFFIS');
 
 var ref = ee.Image.constant(0)
   .byte()
@@ -1114,15 +1097,15 @@ var ref = ee.Image.constant(0)
   .clip(aoi);
 
 
-Map.addLayer(ref.selfMask(),{palette: ['0000ff']},'30b. Referencia EFFIS');
+Map.addLayer(ref.selfMask(),{palette: ['0000ff']},'29b. Referencia EFFIS');
 
 // Mapa de acuerdo: 1 = solo referencia EFFIS 2 = solo nuestro mapa 3 = ambos
 var acuerdo = pred.unmask(0).multiply(2).add(ref).selfMask();
 
-Map.addLayer(acuerdo,{min: 1, max: 3, palette: ['0000ff', 'ff0000', '800080']},'30b. Acuerdo (azul: solo EFFIS · rojo: solo nuestro · morado: ambos)');
+Map.addLayer(acuerdo,{min: 1, max: 3, palette: ['0000ff', 'ff0000', '800080']},'29c. Acuerdo (azul: solo EFFIS · rojo: solo nuestro · morado: ambos)');
 
 var HA = ee.Image.pixelArea().divide(1e4);
-print('30. Superficie según nuestro mapa (ha):',
+print('29a. Superficie según nuestro mapa (ha):',
   pred.unmask(0).multiply(HA).reduceRegion({
     reducer: ee.Reducer.sum(),
     geometry: aoi,
@@ -1132,7 +1115,7 @@ print('30. Superficie según nuestro mapa (ha):',
   }).get('pred')
 );
 
-print('30. Superficie según EFFIS (ha):',
+print('29b. Superficie según EFFIS (ha):',
   ref.multiply(HA).reduceRegion({
     reducer: ee.Reducer.sum(),
     geometry: aoi,
@@ -1157,14 +1140,14 @@ var haAcuerdo = ee.List(
 );
 
 print(
-  '30. Hectáreas por combinación (1 solo EFFIS · 2 solo nuestro · 3 ambos):',
+  '29c. Hectáreas por combinación (1 solo EFFIS · 2 solo nuestro · 3 ambos):',
   haAcuerdo
 );
 
-//============= 31. CALCULO SUPERFICIE ZONA QUEMADA ENTORNO PROTEGIDO DE SAN JUAN DE LA PEÑA =====
+//============= 30. CALCULO SUPERFICIE ZONA QUEMADA ENTORNO PROTEGIDO DE SAN JUAN DE LA PEÑA =====
 var afectadoParque = pred.clip(zonaProtegida).rename('afectadoParque');
 
-Map.addLayer(afectadoParque.selfMask(),{palette: ['FF0000']},'31. Zona quemada dentro de San Juan de la Peña');
+Map.addLayer(afectadoParque.selfMask(),{palette: ['FF0000']},'30. Zona quemada dentro de San Juan de la Peña');
 
 var hectareasParque = afectadoParque
   .multiply(ee.Image.pixelArea())
@@ -1179,6 +1162,6 @@ var hectareasParque = afectadoParque
   });
 
 print(
-  'Superficie quemada dentro de San Juan de la Peña (ha):',
+  '30 Superficie quemada dentro de San Juan de la Peña (ha):',
   hectareasParque.get('hectareas')
 );
