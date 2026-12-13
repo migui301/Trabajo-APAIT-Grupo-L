@@ -972,7 +972,6 @@ function areaPorClase(imgClases, banda, nombres) {
 }
 
 // ===== 21. POR CLASE DE SEVERIDAD ============================================
-Map.addLayer(severidad.selfMask(), {min: 0, max: 4, palette: PALETA_SEV}, '21. Severidad');
 var nombresSev = {'1': 'Baja', '2': 'Moderada-baja', '3': 'Moderada-alta', '4': 'Alta'};
 var haSev = areaPorClase(severidad.selfMask(), 'severidad', nombresSev);
 print('21. Hectáreas por severidad:', haSev);
