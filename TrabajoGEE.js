@@ -802,20 +802,20 @@ print('9. Umbral de la bibliografía:', UMBRAL_BIBLIO);
 // ===== 10. LAS DOS MÁSCARAS Y SU COMPARACIÓN ==================================
 var quemadoBiblio = dNBR.gt(UMBRAL_BIBLIO).rename('quemado');
 var quemadoOtsu   = dNBR.gt(umbralOtsu).rename('quemado');
-Map.addLayer(quemadoBiblio.selfMask(), {palette: ['ff8c00']}, '10a. Quemado (umbral 0.10)', false);
+Map.addLayer(quemadoBiblio.selfMask(), {palette: ['ff8c00']}, '10a. Quemado (umbral 0.37)', false);
 Map.addLayer(quemadoOtsu.selfMask(),   {palette: ['ff0000']}, '10b. Quemado (Otsu)', false);
 
 // 1 = solo bibliografía, 2 = solo Otsu, 3 = ambos
 var comparacion = quemadoBiblio.add(quemadoOtsu.multiply(2)).selfMask();
 Map.addLayer(comparacion, {min: 1, max: 3, palette: ['ffd700', '00bfff', 'b22222']},
-  '10c. Comparación (amarillo: solo 0.10 · azul: solo Otsu · rojo: ambos)');
+  '10c. Comparación (amarillo: solo 0.37 · azul: solo Otsu · rojo: ambos)');
 
 function hectareas(mascara) {
   return mascara.selfMask().multiply(ee.Image.pixelArea()).divide(1e4).reduceRegion({
     reducer: ee.Reducer.sum(), geometry: aoi, scale: ESCALA, maxPixels: 1e10
   }).get('quemado');
 }
-print('10. Superficie quemada con umbral 0.10 (ha):', hectareas(quemadoBiblio));
+print('10. Superficie quemada con umbral 0.37 (ha):', hectareas(quemadoBiblio));
 print('10. Superficie quemada con Otsu (ha):', hectareas(quemadoOtsu));
 
 // ===== 11. CLASES DE SEVERIDAD (umbrales USGS) ================================
