@@ -36,7 +36,7 @@ El script está dividido en secciones enumeradas, dependiendo de la parte del c�
 30. Cálculo de la superficie quemada en la zona protegida de San Juan de la Peña
 
 
-##Assets
+## Assets
 
 Usamos dos assets, los dos zips en el repositorio:
 - **rednat_enp.shp.zip** es la zona protegida de San Juan de la Peña, solo que dentro del zip están todas las zonas protegidas de Aragón. En el código aplicamos un filtro para sacar la que queremos.
