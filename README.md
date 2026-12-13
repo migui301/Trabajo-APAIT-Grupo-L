@@ -40,6 +40,6 @@ El script está dividido en secciones enumeradas, dependiendo de la parte del c�
 
 Usamos dos assets, los dos zips en el repositorio:
 - **rednat_enp.shp.zip** es la zona protegida de San Juan de la Peña, solo que dentro del zip están todas las zonas protegidas de Aragón. En el código aplicamos un filtro para sacar la que queremos.
-  Para que funcione, en la **línea 13** (sin contar los imports de los puntos afectados, según el código que aparece en el github es la **línea 655**), en el path, hay que añadir el respectivo path tras crear el asset según el zip. En nuestro código está con nuestro path.
-- **zona_quemada.zip** es la zona afectada según la referencia EFFIS, hay que hacer lo mismo que antes pero en la **línea 445** (sin contar los imports, según el código que aparece en el github es la **línea 1087**)
+  Para que funcione, en la **línea 13** (sin contar los imports de los puntos afectados. Según el código que aparece en el github es la **línea 655**), en el path, hay que añadir el respectivo path tras crear el asset según el zip. En nuestro código está con nuestro path.
+- **zona_quemada.zip** es la zona afectada según la referencia EFFIS, hay que hacer lo mismo que antes pero en la **línea 445** (sin contar los imports. Según el código que aparece en el github es la **línea 1087**)
 
